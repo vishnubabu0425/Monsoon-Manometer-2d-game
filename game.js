@@ -15,6 +15,7 @@
   const endTitle = document.getElementById("endTitle");
   const endMessage = document.getElementById("endMessage");
   const btnStart = document.getElementById("btnStart");
+  const btnSound = document.getElementById("btnSound");
   const btnReset = document.getElementById("btnReset");
   const btnPause = document.getElementById("btnPause");
   const btnRetry = document.getElementById("btnRetry");
@@ -104,6 +105,76 @@
   let mistOffset = 0;
   let shakeTime = 0;
   let blowoutParticles = [];
+
+  // Lightweight procedural Web Audio engine (works offline, no external files)
+  let audioCtx = null;
+  let rainGain = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (audioCtx) {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+
+    // Soft filtered pink-ish noise loop for continuous monsoon rainfall
+    const bufSize = audioCtx.sampleRate * 2;
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.28;
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buf;
+    noise.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 950;
+
+    rainGain = audioCtx.createGain();
+    rainGain.gain.value = soundEnabled ? 0.08 : 0;
+
+    noise.connect(filter);
+    filter.connect(rainGain);
+    rainGain.connect(audioCtx.destination);
+    noise.start();
+  }
+
+  function playGateClick(stateIdx) {
+    if (!soundEnabled || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(190 + stateIdx * 95, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.08);
+    g.gain.setValueAtTime(0.14, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.09);
+  }
+
+  function playSuccessChime() {
+    if (!soundEnabled || !audioCtx) return;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "sine";
+      const t0 = audioCtx.currentTime + i * 0.09;
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.09, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.36);
+    });
+  }
 
   // Two-layer monsoon rain streaks (background fine + foreground heavier)
   for (let i = 0; i < 120; i++) {
@@ -386,6 +457,7 @@
   }
 
   function showEndScreen(won, title, message) {
+    if (won) playSuccessChime();
     endTitle.textContent = title;
     endTitle.style.color = won ? "#34d399" : "#ef4444";
     endMessage.textContent = message;
@@ -1022,6 +1094,7 @@
     if (idx >= 0) {
       selectedGateIdx = idx;
       gates[idx].state = (gates[idx].state + 1) % GATE_STATES.length;
+      playGateClick(gates[idx].state);
       renderGateControls();
     }
   });
@@ -1039,10 +1112,21 @@
   });
 
   btnStart.addEventListener("click", () => {
+    initAudio();
     startOverlay.classList.add("hidden");
     loadLevel(0);
     state = "playing";
   });
+
+  if (btnSound) {
+    btnSound.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      btnSound.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+      if (rainGain && audioCtx) {
+        rainGain.gain.setTargetAtTime(soundEnabled ? 0.08 : 0, audioCtx.currentTime, 0.08);
+      }
+    });
+  }
 
   btnReset.addEventListener("click", () => {
     if (state === "start") return;
