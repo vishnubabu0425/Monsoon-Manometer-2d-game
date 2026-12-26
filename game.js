@@ -95,6 +95,7 @@
   let rainDrops = [];
   let flowPhase = 0;
   let hoveredGateIdx = -1;
+  let selectedGateIdx = 0;
   let lightningAlpha = 0;
   let nextLightning = 6 + Math.random() * 8;
   let mistOffset = 0;
@@ -130,11 +131,23 @@
       const st = GATE_STATES[g.state];
       const chip = document.createElement("button");
       chip.className = "gate-chip";
-      chip.title = `Toggle gate ${g.from} → ${g.to}`;
-      chip.innerHTML = `<span class="state-dot" style="background:${st.color}"></span>${g.from}→${g.to === "DRAIN" ? "DRAIN" : g.to}: <span style="color:${st.color}">${st.label}</span>`;
+      if (idx === selectedGateIdx && state === "playing") {
+        chip.style.borderColor = "#38bdf8";
+        chip.style.boxShadow = "0 0 0 1px rgba(56, 189, 248, 0.5)";
+      }
+      chip.title = `Key [${idx + 1}] — Click to cycle, Right-click to reverse`;
+      chip.innerHTML = `<span class="state-dot" style="background:${st.color}"></span><code>${idx + 1}</code> ${g.from}→${g.to === "DRAIN" ? "DRAIN" : g.to}: <span style="color:${st.color}">${st.label}</span>`;
       chip.addEventListener("click", () => {
         if (state !== "playing") return;
+        selectedGateIdx = idx;
         gates[idx].state = (gates[idx].state + 1) % GATE_STATES.length;
+        renderGateControls();
+      });
+      chip.addEventListener("contextmenu", (evt) => {
+        evt.preventDefault();
+        if (state !== "playing") return;
+        selectedGateIdx = idx;
+        gates[idx].state = (gates[idx].state + GATE_STATES.length - 1) % GATE_STATES.length;
         renderGateControls();
       });
       gateControlsEl.appendChild(chip);
@@ -463,8 +476,18 @@
 
       // Mechanical timber/brass sluice gate housing
       const isHover = idx === hoveredGateIdx && state === "playing";
-      const halfW = isHover ? 36 : 33;
-      const halfH = isHover ? 17 : 15;
+      const isSelected = idx === selectedGateIdx && state === "playing";
+      const halfW = isHover || isSelected ? 36 : 33;
+      const halfH = isHover || isSelected ? 17 : 15;
+
+      // Keyboard selection halo
+      if (isSelected) {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(mx - halfW - 6, my - halfH - 5, (halfW + 6) * 2, (halfH + 5) * 2, 10);
+        ctx.stroke();
+      }
 
       // Iron frame ears
       ctx.fillStyle = "#2c3e47";
@@ -472,8 +495,8 @@
 
       // Gate body
       ctx.fillStyle = "#10202a";
-      ctx.strokeStyle = isHover ? "#e0f2fe" : st.color;
-      ctx.lineWidth = isHover ? 3.5 : 2.5;
+      ctx.strokeStyle = isHover || isSelected ? "#e0f2fe" : st.color;
+      ctx.lineWidth = isHover || isSelected ? 3.5 : 2.5;
       ctx.beginPath();
       ctx.roundRect(mx - halfW, my - halfH, halfW * 2, halfH * 2, 7);
       ctx.fill();
@@ -701,7 +724,20 @@
     const pos = getCanvasCoords(evt);
     const idx = findGateAt(pos.x, pos.y);
     if (idx >= 0) {
+      selectedGateIdx = idx;
       gates[idx].state = (gates[idx].state + 1) % GATE_STATES.length;
+      renderGateControls();
+    }
+  });
+
+  canvas.addEventListener("contextmenu", (evt) => {
+    evt.preventDefault();
+    if (state !== "playing") return;
+    const pos = getCanvasCoords(evt);
+    const idx = findGateAt(pos.x, pos.y);
+    if (idx >= 0) {
+      selectedGateIdx = idx;
+      gates[idx].state = (gates[idx].state + GATE_STATES.length - 1) % GATE_STATES.length;
       renderGateControls();
     }
   });
@@ -748,8 +784,41 @@
     if (evt.code === "Space" && (state === "playing" || state === "paused")) {
       evt.preventDefault();
       btnPause.click();
-    } else if (evt.key.toLowerCase() === "r" && state !== "start") {
+      return;
+    }
+    if (evt.key.toLowerCase() === "r" && state !== "start") {
       btnReset.click();
+      return;
+    }
+    if (state !== "playing") return;
+
+    // Direct number keys 1-9 to cycle gates
+    const num = parseInt(evt.key, 10);
+    if (num >= 1 && num <= gates.length) {
+      selectedGateIdx = num - 1;
+      gates[selectedGateIdx].state = (gates[selectedGateIdx].state + 1) % GATE_STATES.length;
+      renderGateControls();
+      return;
+    }
+
+    // Arrow / WASD selection and operation
+    if (evt.key === "ArrowRight" || evt.key.toLowerCase() === "d") {
+      selectedGateIdx = (selectedGateIdx + 1) % gates.length;
+      renderGateControls();
+    } else if (evt.key === "ArrowLeft" || evt.key.toLowerCase() === "a") {
+      selectedGateIdx = (selectedGateIdx + gates.length - 1) % gates.length;
+      renderGateControls();
+    } else if (evt.key === "ArrowUp" || evt.key.toLowerCase() === "w" || evt.key === "Enter") {
+      evt.preventDefault();
+      gates[selectedGateIdx].state = Math.min(GATE_STATES.length - 1, gates[selectedGateIdx].state + 1);
+      if (evt.key === "Enter") {
+        gates[selectedGateIdx].state = (gates[selectedGateIdx].state) % GATE_STATES.length;
+      }
+      renderGateControls();
+    } else if (evt.key === "ArrowDown" || evt.key.toLowerCase() === "s") {
+      evt.preventDefault();
+      gates[selectedGateIdx].state = Math.max(0, gates[selectedGateIdx].state - 1);
+      renderGateControls();
     }
   });
 
