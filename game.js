@@ -89,7 +89,9 @@
   let basins = [];
   let gates = [];
   let timeLeft = 35;
+  let elapsedTime = 0;
   let balancedHold = 0;
+  let submergedGateIdx = -1;
   let state = "start"; // start | playing | paused | win | lose
   let blowOutBasin = null;
   let lastTime = 0;
@@ -132,16 +134,21 @@
     gateControlsEl.innerHTML = "";
     gates.forEach((g, idx) => {
       const st = GATE_STATES[g.state];
+      const isSub = idx === submergedGateIdx && state === "playing";
       const chip = document.createElement("button");
       chip.className = "gate-chip";
-      if (idx === selectedGateIdx && state === "playing") {
+      if (isSub) {
+        chip.disabled = true;
+        chip.style.opacity = "0.55";
+        chip.style.borderColor = "#0284c7";
+      } else if (idx === selectedGateIdx && state === "playing") {
         chip.style.borderColor = "#38bdf8";
         chip.style.boxShadow = "0 0 0 1px rgba(56, 189, 248, 0.5)";
       }
-      chip.title = `Key [${idx + 1}] — Click to cycle, Right-click to reverse`;
-      chip.innerHTML = `<span class="state-dot" style="background:${st.color}"></span><code>${idx + 1}</code> ${g.from}→${g.to === "DRAIN" ? "DRAIN" : g.to}: <span style="color:${st.color}">${st.label}</span>`;
+      chip.title = isSub ? "Submerged by rising floodwater!" : `Key [${idx + 1}] — Click to cycle, Right-click to reverse`;
+      chip.innerHTML = `<span class="state-dot" style="background:${isSub ? "#38bdf8" : st.color}"></span><code>${idx + 1}</code> ${g.from}→${g.to === "DRAIN" ? "DRAIN" : g.to}: <span style="color:${isSub ? "#7dd3fc" : st.color}">${isSub ? "SUBMERGED" : st.label}</span>`;
       chip.addEventListener("click", () => {
-        if (state !== "playing") return;
+        if (state !== "playing" || idx === submergedGateIdx) return;
         selectedGateIdx = idx;
         gates[idx].state = (gates[idx].state + 1) % GATE_STATES.length;
         renderGateControls();
@@ -163,7 +170,9 @@
     basins = def.basins.map((b) => ({ ...b }));
     gates = def.gates.map((g) => ({ ...g }));
     timeLeft = def.duration;
+    elapsedTime = 0;
     balancedHold = 0;
+    submergedGateIdx = -1;
     blowOutBasin = null;
     shakeTime = 0;
     blowoutParticles = [];
@@ -276,6 +285,14 @@
     const levelDef = LEVELS[currentLevelIdx];
     if (!levelDef.untimed) {
       timeLeft -= dt;
+      elapsedTime += dt;
+      // Submerge the lower drain control lever for 3.2s every 10 seconds
+      const cycle = elapsedTime % 10;
+      const prevSub = submergedGateIdx;
+      submergedGateIdx = cycle >= 6.8 ? gates.length - 1 : -1;
+      if (submergedGateIdx !== prevSub) {
+        renderGateControls();
+      }
     }
 
     // 1. Add monsoon inflow (primary surge + gentle drizzle on lower terraces)
@@ -883,6 +900,45 @@
     ctx.fillText(msg, canvas.width / 2, 64);
   }
 
+  function drawFloodwater() {
+    if (state !== "playing" || LEVELS[currentLevelIdx].untimed) return;
+    const cycle = elapsedTime % 10;
+    const surgeH = cycle >= 6.8 ? 92 : 24 + (cycle / 6.8) * 32;
+    const topY = canvas.height - surgeH;
+
+    const grad = ctx.createLinearGradient(0, topY, 0, canvas.height);
+    grad.addColorStop(0, "rgba(14, 116, 144, 0.42)");
+    grad.addColorStop(1, "rgba(7, 45, 68, 0.65)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, topY, canvas.width, surgeH);
+
+    // Wavy rising flood crest
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= canvas.width; x += 20) {
+      const y = topY + Math.sin(flowPhase * 0.1 + x * 0.03) * 2.5;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    if (submergedGateIdx >= 0) {
+      ctx.fillStyle = "rgba(12, 74, 110, 0.9)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(canvas.width - 210, 14, 196, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.font = "800 10.5px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`🌊 GATE [${submergedGateIdx + 1}] SUBMERGED`, canvas.width - 112, 26);
+    }
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -894,6 +950,7 @@
     drawDrain();
     drawPipesAndGates();
     drawBasins();
+    drawFloodwater();
     drawRunoffBadge();
     drawTutorialBanner();
     drawPressureAlert();
