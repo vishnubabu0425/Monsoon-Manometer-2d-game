@@ -600,67 +600,102 @@
       }
       ctx.restore();
 
-      // Basin label & pressure percentage
+      // Basin label, pressure percentage, & live balance status badge
       ctx.fillStyle = "#f8fafc";
       ctx.font = "700 13px system-ui, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(`${b.label} Terrace`, b.x + 12, b.y + 22);
+      ctx.fillText(`${b.label} Terrace`, b.x + 12, b.y + 20);
 
       ctx.fillStyle = "#e0f2fe";
       ctx.font = "800 16px system-ui, sans-serif";
-      ctx.fillText(`${Math.round(p)}%`, b.x + 12, b.y + 48);
+      ctx.fillText(`${Math.round(p)}%`, b.x + 12, b.y + 46);
+
+      const statusText = p < 35 ? "LOW" : p <= 65 ? "BALANCED" : p < 85 ? "HIGH" : "CRITICAL";
+      ctx.fillStyle = color;
+      ctx.font = "800 10px system-ui, sans-serif";
+      ctx.fillText(statusText, b.x + 60, b.y + 47);
 
       // Classic brass & glass U-tube Manometer mounted on each linked tank
-      const ux = b.x + b.w - 30;
+      const ux = b.x + b.w - 38;
       const uy = b.y + 8;
-      const uw = 20;
+      const uw = 28;
       const uh = b.h - 18;
-      const armW = 6;
+      const armW = 7;
       const rArmX = ux + uw - armW;
       const botY = uy + uh;
+      const isBalanced = p >= 35 && p <= 65;
 
-      // U-tube glass backing (left arm, right arm, bottom bend)
-      ctx.strokeStyle = "#b79b6a";
-      ctx.lineWidth = 8.5;
+      // Soft emerald glow when water columns are equalized in balance
+      if (isBalanced) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+        ctx.lineWidth = 14;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(ux + armW / 2, uy + 2);
+        ctx.lineTo(ux + armW / 2, botY - 4);
+        ctx.quadraticCurveTo(ux + uw / 2, botY + 5, rArmX + armW / 2, botY - 4);
+        ctx.lineTo(rArmX + armW / 2, uy + 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // U-tube brass frame backing (left arm, right arm, bottom bend)
+      ctx.strokeStyle = isBalanced ? "#34d399" : "#b79b6a";
+      ctx.lineWidth = 9.5;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
       ctx.moveTo(ux + armW / 2, uy + 2);
       ctx.lineTo(ux + armW / 2, botY - 4);
-      ctx.quadraticCurveTo(ux + uw / 2, botY + 4, rArmX + armW / 2, botY - 4);
+      ctx.quadraticCurveTo(ux + uw / 2, botY + 5, rArmX + armW / 2, botY - 4);
       ctx.lineTo(rArmX + armW / 2, uy + 2);
       ctx.stroke();
 
       // Inner dark glass channel
       ctx.strokeStyle = "#061019";
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(ux + armW / 2, uy + 2);
       ctx.lineTo(ux + armW / 2, botY - 4);
-      ctx.quadraticCurveTo(ux + uw / 2, botY + 4, rArmX + armW / 2, botY - 4);
+      ctx.quadraticCurveTo(ux + uw / 2, botY + 5, rArmX + armW / 2, botY - 4);
       ctx.lineTo(rArmX + armW / 2, uy + 2);
       ctx.stroke();
 
-      // Differential manometer fluid (left arm drops slightly, right arm rises with pressure)
-      const rightLevel = 0.25 + (p / 100) * 0.72;
-      const leftLevel = Math.max(0.18, 0.78 - (p / 100) * 0.45);
-      const lTop = botY - 4 - (uh - 8) * leftLevel;
-      const rTop = botY - 4 - (uh - 8) * rightLevel;
+      // Differential two-column fluid (equalizes at 50% equilibrium)
+      const diff = (p - 50) / 50; // -1 (low) to +1 (full)
+      const eqRatio = 0.52;
+      const leftRatio = Math.max(0.14, Math.min(0.92, eqRatio - diff * 0.34));
+      const rightRatio = Math.max(0.14, Math.min(0.92, eqRatio + diff * 0.38));
+      const lTop = botY - 4 - (uh - 8) * leftRatio;
+      const rTop = botY - 4 - (uh - 8) * rightRatio;
 
       ctx.strokeStyle = color;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.moveTo(ux + armW / 2, lTop);
       ctx.lineTo(ux + armW / 2, botY - 4);
-      ctx.quadraticCurveTo(ux + uw / 2, botY + 4, rArmX + armW / 2, botY - 4);
+      ctx.quadraticCurveTo(ux + uw / 2, botY + 5, rArmX + armW / 2, botY - 4);
       ctx.lineTo(rArmX + armW / 2, rTop);
       ctx.stroke();
+
+      // Equilibrium (EQ) reference datum line across both columns
+      const eqY = botY - 4 - (uh - 8) * eqRatio;
+      ctx.strokeStyle = isBalanced ? "rgba(52, 211, 153, 0.9)" : "rgba(226, 232, 240, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(ux - 2, eqY);
+      ctx.lineTo(ux + uw + 2, eqY);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
       // Critical blowout threshold tick on right arm at 85%
       const tickY = botY - 4 - (uh - 8) * 0.85;
       ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(rArmX - 2, tickY);
       ctx.lineTo(rArmX + armW + 2, tickY);
