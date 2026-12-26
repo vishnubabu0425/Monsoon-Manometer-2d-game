@@ -510,6 +510,16 @@
       ctx.fill();
       ctx.stroke();
 
+      // Physical sliding shutter bar inside the gate (full = CLOSED, half = HALF, retracted = OPEN)
+      const shutterFrac = 1 - st.factor;
+      if (shutterFrac > 0) {
+        const shH = Math.max(4, (halfH * 2 - 6) * shutterFrac);
+        ctx.fillStyle = st.factor === 0 ? "rgba(100, 116, 139, 0.35)" : "rgba(245, 158, 11, 0.25)";
+        ctx.beginPath();
+        ctx.roundRect(mx - halfW + 3, my - halfH + 3, halfW * 2 - 6, shH, 4);
+        ctx.fill();
+      }
+
       // Brass valve handle tick on top
       ctx.strokeStyle = "#d4a359";
       ctx.lineWidth = 2.5;
