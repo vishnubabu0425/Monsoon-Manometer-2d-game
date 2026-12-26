@@ -525,6 +525,21 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(st.label, mx, my + 0.5);
+
+      // Live pressure differential (ΔP) indicator between linked tanks
+      const src = getBasin(g.from);
+      const dst = getBasin(g.to);
+      if (!dst.isDrain) {
+        const dp = Math.round(Math.abs(src.pressure - dst.pressure));
+        const dpColor = dp >= 35 ? "#f59e0b" : dp >= 20 ? "#7dd3fc" : "#94a3b8";
+        ctx.fillStyle = "rgba(8, 18, 28, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(mx - 24, my + halfH + 4, 48, 15, 5);
+        ctx.fill();
+        ctx.fillStyle = dpColor;
+        ctx.font = "700 9.5px system-ui, sans-serif";
+        ctx.fillText(`ΔP ${dp}%`, mx, my + halfH + 11.5);
+      }
     });
   }
 
@@ -721,11 +736,41 @@
     });
   }
 
+  function drawPressureAlert() {
+    if (state !== "playing") return;
+    const hottest = basins.reduce((a, b) => (b.pressure > a.pressure ? b : a), basins[0]);
+    if (!hottest || hottest.pressure < 75) return;
+
+    const critical = hottest.pressure >= 85;
+    const pulse = 0.65 + 0.35 * Math.sin(flowPhase * 0.25);
+    const label = critical
+      ? `⚠ CRITICAL PRESSURE: ${hottest.label} Terrace (${Math.round(hottest.pressure)}%)`
+      : `⚠ HIGH PRESSURE WARNING: ${hottest.label} Terrace (${Math.round(hottest.pressure)}%)`;
+
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = critical ? "rgba(185, 28, 28, 0.92)" : "rgba(180, 83, 9, 0.9)";
+    ctx.strokeStyle = critical ? "#fca5a5" : "#fde68a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(canvas.width / 2 - 210, 14, 420, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 12.5px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, canvas.width / 2, 29);
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawDrain();
     drawPipesAndGates();
     drawBasins();
+    drawPressureAlert();
 
     if (state === "paused") {
       ctx.fillStyle = "rgba(6, 14, 22, 0.55)";
