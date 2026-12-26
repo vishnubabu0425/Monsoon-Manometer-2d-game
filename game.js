@@ -222,6 +222,11 @@
     hudTimer.textContent = def && def.untimed
       ? `Hold ${balancedHold.toFixed(1)}/3s`
       : formatTime(timeLeft);
+    if (def && !def.untimed) {
+      hudTimer.style.color = timeLeft <= 5 ? "#ef4444" : timeLeft <= 10 ? "#f59e0b" : "#eaf3f9";
+    } else {
+      hudTimer.style.color = "#34d399";
+    }
     const avg = basins.length
       ? basins.reduce((sum, b) => sum + b.pressure, 0) / basins.length
       : 0;
