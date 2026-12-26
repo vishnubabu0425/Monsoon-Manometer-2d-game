@@ -1073,8 +1073,9 @@
 
   function findGateAt(x, y) {
     for (let i = 0; i < gates.length; i++) {
+      if (i === submergedGateIdx) continue;
       const { mx, my } = getGateEndpoints(gates[i]);
-      if (Math.abs(x - mx) <= 36 && Math.abs(y - my) <= 20) {
+      if (Math.abs(x - mx) <= 38 && Math.abs(y - my) <= 20) {
         return i;
       }
     }
@@ -1175,8 +1176,11 @@
     // Direct number keys 1-9 to cycle gates
     const num = parseInt(evt.key, 10);
     if (num >= 1 && num <= gates.length) {
-      selectedGateIdx = num - 1;
+      const targetIdx = num - 1;
+      if (targetIdx === submergedGateIdx) return;
+      selectedGateIdx = targetIdx;
       gates[selectedGateIdx].state = (gates[selectedGateIdx].state + 1) % GATE_STATES.length;
+      playGateClick(gates[selectedGateIdx].state);
       renderGateControls();
       return;
     }
@@ -1190,14 +1194,17 @@
       renderGateControls();
     } else if (evt.key === "ArrowUp" || evt.key.toLowerCase() === "w" || evt.key === "Enter") {
       evt.preventDefault();
-      gates[selectedGateIdx].state = Math.min(GATE_STATES.length - 1, gates[selectedGateIdx].state + 1);
-      if (evt.key === "Enter") {
-        gates[selectedGateIdx].state = (gates[selectedGateIdx].state) % GATE_STATES.length;
-      }
+      if (selectedGateIdx === submergedGateIdx) return;
+      gates[selectedGateIdx].state = evt.key === "Enter"
+        ? (gates[selectedGateIdx].state + 1) % GATE_STATES.length
+        : Math.min(GATE_STATES.length - 1, gates[selectedGateIdx].state + 1);
+      playGateClick(gates[selectedGateIdx].state);
       renderGateControls();
     } else if (evt.key === "ArrowDown" || evt.key.toLowerCase() === "s") {
       evt.preventDefault();
+      if (selectedGateIdx === submergedGateIdx) return;
       gates[selectedGateIdx].state = Math.max(0, gates[selectedGateIdx].state - 1);
+      playGateClick(gates[selectedGateIdx].state);
       renderGateControls();
     }
   });
