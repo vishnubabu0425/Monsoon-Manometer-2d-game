@@ -94,14 +94,31 @@
   let rainDrops = [];
   let flowPhase = 0;
   let hoveredGateIdx = -1;
+  let lightningAlpha = 0;
+  let nextLightning = 6 + Math.random() * 8;
+  let mistOffset = 0;
 
-  // Rain streaks
-  for (let i = 0; i < 85; i++) {
+  // Two-layer monsoon rain streaks (background fine + foreground heavier)
+  for (let i = 0; i < 120; i++) {
+    const far = i < 65;
     rainDrops.push({
-      x: Math.random() * canvas.width,
+      x: Math.random() * (canvas.width + 160),
       y: Math.random() * canvas.height,
-      len: 10 + Math.random() * 14,
-      speed: 260 + Math.random() * 180
+      len: far ? 8 + Math.random() * 8 : 14 + Math.random() * 16,
+      speed: far ? 180 + Math.random() * 110 : 320 + Math.random() * 190,
+      alpha: far ? 0.12 : 0.28,
+      width: far ? 1.0 : 1.6
+    });
+  }
+
+  // Soft splash rings on flooded paddy surfaces
+  const splashes = [];
+  for (let i = 0; i < 18; i++) {
+    splashes.push({
+      t: Math.random(),
+      basinIdx: i % 5,
+      rx: 0.1 + Math.random() * 0.68,
+      ry: 0.25 + Math.random() * 0.55
     });
   }
 
@@ -161,14 +178,35 @@
 
   function stepSimulation(dt) {
     flowPhase += dt * 45;
+    mistOffset = (mistOffset + dt * 16) % canvas.width;
+
+    // Occasional distant monsoon sheet lightning
+    nextLightning -= dt;
+    if (nextLightning <= 0) {
+      lightningAlpha = 0.22;
+      nextLightning = 7 + Math.random() * 10;
+    }
+    if (lightningAlpha > 0) {
+      lightningAlpha = Math.max(0, lightningAlpha - dt * 0.9);
+    }
 
     // Animate rain
     for (const d of rainDrops) {
-      d.x -= dt * 45;
+      d.x -= dt * 52;
       d.y += dt * d.speed;
-      if (d.y > canvas.height) {
-        d.y = -20;
-        d.x = Math.random() * (canvas.width + 120);
+      if (d.y > canvas.height + 20) {
+        d.y = -25;
+        d.x = Math.random() * (canvas.width + 180);
+      }
+    }
+
+    // Animate rain splashes on terrace water
+    for (const sp of splashes) {
+      sp.t += dt * 1.4;
+      if (sp.t >= 1) {
+        sp.t = 0;
+        sp.rx = 0.08 + Math.random() * 0.7;
+        sp.ry = 0.25 + Math.random() * 0.55;
       }
     }
 
@@ -246,47 +284,126 @@
   }
 
   function drawBackground() {
-    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, "#0f2233");
-    grad.addColorStop(0.55, "#153042");
-    grad.addColorStop(1, "#0b1a26");
-    ctx.fillStyle = grad;
+    // 1. Moody monsoon sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, 210);
+    sky.addColorStop(0, "#102130");
+    sky.addColorStop(0.55, "#1b3648");
+    sky.addColorStop(1, "#294857");
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle stepped hillside silhouettes
-    ctx.fillStyle = "rgba(18, 42, 58, 0.55)";
-    ctx.fillRect(0, 170, canvas.width, 140);
-    ctx.fillStyle = "rgba(13, 32, 46, 0.65)";
-    ctx.fillRect(0, 310, canvas.width, 150);
-    ctx.fillStyle = "rgba(8, 22, 33, 0.75)";
-    ctx.fillRect(0, 460, canvas.width, 120);
-
-    // Rain streaks
-    ctx.strokeStyle = "rgba(148, 210, 255, 0.18)";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    for (const d of rainDrops) {
-      ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x - 4, d.y + d.len);
+    // Occasional distant sheet lightning glow
+    if (lightningAlpha > 0) {
+      ctx.fillStyle = `rgba(210, 238, 255, ${lightningAlpha})`;
+      ctx.fillRect(0, 0, canvas.width, 210);
     }
-    ctx.stroke();
+
+    // 2. Rolling monsoon cloudbank
+    ctx.fillStyle = "rgba(18, 34, 48, 0.55)";
+    const cloudY = 26;
+    for (let i = -1; i < 6; i++) {
+      const cx = ((i * 220 + mistOffset * 0.45) % (canvas.width + 260)) - 130;
+      ctx.beginPath();
+      ctx.ellipse(cx, cloudY, 130, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Distant misty mountain ridges
+    ctx.fillStyle = "#18333a";
+    ctx.beginPath();
+    ctx.moveTo(0, 175);
+    ctx.quadraticCurveTo(160, 72, 340, 145);
+    ctx.quadraticCurveTo(540, 58, 740, 130);
+    ctx.quadraticCurveTo(860, 88, canvas.width, 140);
+    ctx.lineTo(canvas.width, canvas.height);
+    ctx.lineTo(0, canvas.height);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Stepped lush 2D hillside paddy terraces (background contours)
+    const tiers = [
+      { y: 150, color: "#21443a", rim: "#366b52", curve: 18 },
+      { y: 270, color: "#1c3b32", rim: "#2f6148", curve: -16 },
+      { y: 390, color: "#163029", rim: "#27533d", curve: 14 },
+      { y: 495, color: "#102320", rim: "#1f4132", curve: -10 }
+    ];
+    for (const t of tiers) {
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.moveTo(0, t.y);
+      ctx.quadraticCurveTo(canvas.width * 0.3, t.y + t.curve, canvas.width * 0.65, t.y - t.curve * 0.7);
+      ctx.quadraticCurveTo(canvas.width * 0.85, t.y - t.curve * 0.4, canvas.width, t.y + 6);
+      ctx.lineTo(canvas.width, canvas.height);
+      ctx.lineTo(0, canvas.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Mossy terrace bund highlight ridge
+      ctx.strokeStyle = t.rim;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, t.y);
+      ctx.quadraticCurveTo(canvas.width * 0.3, t.y + t.curve, canvas.width * 0.65, t.y - t.curve * 0.7);
+      ctx.quadraticCurveTo(canvas.width * 0.85, t.y - t.curve * 0.4, canvas.width, t.y + 6);
+      ctx.stroke();
+
+      // Subtle background rice-stalk silhouettes along each terrace contour
+      ctx.strokeStyle = "rgba(110, 185, 118, 0.25)";
+      ctx.lineWidth = 1.4;
+      const sway = Math.sin(flowPhase * 0.06 + t.y) * 2.5;
+      for (let rx = 18; rx < canvas.width; rx += 22) {
+        const ry = t.y - 1;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + sway, ry - 9);
+        ctx.stroke();
+      }
+    }
+
+    // 5. Drifting valley mist band
+    const mistGrad = ctx.createLinearGradient(0, 145, 0, 225);
+    mistGrad.addColorStop(0, "rgba(195, 225, 235, 0)");
+    mistGrad.addColorStop(0.5, "rgba(195, 225, 235, 0.08)");
+    mistGrad.addColorStop(1, "rgba(195, 225, 235, 0)");
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, 145, canvas.width, 80);
+
+    // 6. Layered falling monsoon rain
+    for (const d of rainDrops) {
+      ctx.strokeStyle = `rgba(175, 220, 255, ${d.alpha})`;
+      ctx.lineWidth = d.width;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x - 5, d.y + d.len);
+      ctx.stroke();
+    }
   }
 
   function drawDrain() {
     const d = getBasin("DRAIN");
-    ctx.fillStyle = "#102838";
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
+    // Stone culvert base
+    ctx.fillStyle = "#16262f";
+    ctx.strokeStyle = "#5c7685";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(d.x, d.y, d.w, d.h, 8);
+    ctx.roundRect(d.x - 6, d.y - 3, d.w + 12, d.h + 6, 8);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#bae6fd";
-    ctx.font = "700 13px system-ui, sans-serif";
+    // Animated rushing drainage water
+    const drainGrad = ctx.createLinearGradient(d.x, d.y, d.x, d.y + d.h);
+    drainGrad.addColorStop(0, "#0284c7");
+    drainGrad.addColorStop(1, "#0c4a6e");
+    ctx.fillStyle = drainGrad;
+    ctx.beginPath();
+    ctx.roundRect(d.x, d.y + 2, d.w, d.h - 4, 6);
+    ctx.fill();
+
+    ctx.fillStyle = "#e0f2fe";
+    ctx.font = "800 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("OUTFLOW DRAIN", d.x + d.w / 2, d.y + d.h / 2);
+    ctx.fillText("VALLEY OUTFLOW DRAIN", d.x + d.w / 2, d.y + d.h / 2);
   }
 
   function drawPipesAndGates() {
@@ -294,21 +411,29 @@
       const { x1, y1, x2, y2, mx, my } = getGateEndpoints(g);
       const st = GATE_STATES[g.state];
 
-      // Pipe casing
-      ctx.strokeStyle = "#1f3a4f";
-      ctx.lineWidth = 12;
+      // Outer carved stone channel wall
+      ctx.strokeStyle = "#3f535b";
+      ctx.lineWidth = 18;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
 
-      // Animated water stream if open
+      // Inner dark recessed stone trough
+      ctx.strokeStyle = "#132631";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Animated water stream if gate is open or half
       if (st.factor > 0) {
         ctx.strokeStyle = st.factor === 1 ? "#38bdf8" : "#7dd3fc";
-        ctx.lineWidth = st.factor === 1 ? 6 : 3.5;
-        ctx.setLineDash([10, 10]);
-        ctx.lineDashOffset = -flowPhase * (st.factor === 1 ? 1.2 : 0.7);
+        ctx.lineWidth = st.factor === 1 ? 7 : 4;
+        ctx.setLineDash([12, 10]);
+        ctx.lineDashOffset = -flowPhase * (st.factor === 1 ? 1.35 : 0.8);
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
@@ -316,16 +441,32 @@
         ctx.setLineDash([]);
       }
 
-      // Gate valve button
+      // Mechanical timber/brass sluice gate housing
       const isHover = idx === hoveredGateIdx && state === "playing";
-      const r = isHover ? 27 : 24;
+      const halfW = isHover ? 36 : 33;
+      const halfH = isHover ? 17 : 15;
 
-      ctx.fillStyle = "#0e1e2b";
+      // Iron frame ears
+      ctx.fillStyle = "#2c3e47";
+      ctx.fillRect(mx - halfW - 4, my - halfH + 3, halfW * 2 + 8, halfH * 2 - 6);
+
+      // Gate body
+      ctx.fillStyle = "#10202a";
       ctx.strokeStyle = isHover ? "#e0f2fe" : st.color;
       ctx.lineWidth = isHover ? 3.5 : 2.5;
       ctx.beginPath();
-      ctx.roundRect(mx - r - 8, my - 15, (r + 8) * 2, 30, 8);
+      ctx.roundRect(mx - halfW, my - halfH, halfW * 2, halfH * 2, 7);
       ctx.fill();
+      ctx.stroke();
+
+      // Brass valve handle tick on top
+      ctx.strokeStyle = "#d4a359";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(mx, my - halfH);
+      ctx.lineTo(mx, my - halfH - 5);
+      ctx.moveTo(mx - 8, my - halfH - 5);
+      ctx.lineTo(mx + 8, my - halfH - 5);
       ctx.stroke();
 
       ctx.fillStyle = st.color;
@@ -337,30 +478,48 @@
   }
 
   function drawBasins() {
-    for (const b of basins) {
+    const sway = Math.sin(flowPhase * 0.08) * 2.5;
+
+    basins.forEach((b, bIdx) => {
       const p = Math.max(0, Math.min(100, b.pressure));
       const color = pressureColor(p);
       const isWarning = p >= 75;
       const isBlowout = blowOutBasin && blowOutBasin.id === b.id;
 
-      // Rain indicator arrows for inflow basins
+      // Monsoon rain inflow indicator
       if (b.inflow > 0) {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.fillStyle = "rgba(125, 211, 252, 0.92)";
         ctx.font = "700 11px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("▼ MONSOON INFLOW", b.x + b.w / 2, b.y - 14);
+        ctx.fillText("▼ MONSOON INFLOW", b.x + b.w / 2, b.y - 16);
       }
 
-      // Terrace basin outer frame
-      ctx.fillStyle = "#0c1c28";
-      ctx.strokeStyle = isBlowout ? "#ef4444" : isWarning ? "#f59e0b" : "#3a5c78";
-      ctx.lineWidth = isBlowout ? 4 : isWarning ? 3 : 2;
+      // Mossy soil embankment shadow behind each terraced paddy
+      ctx.fillStyle = "rgba(8, 22, 18, 0.65)";
+      ctx.beginPath();
+      ctx.roundRect(b.x - 5, b.y + 4, b.w + 10, b.h + 6, 12);
+      ctx.fill();
+
+      // Lush grassy rim & tiny rice stalks sprouting along the top bund
+      ctx.strokeStyle = "#4d8b55";
+      ctx.lineWidth = 2;
+      for (let rx = b.x + 14; rx < b.x + b.w - 30; rx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(rx, b.y + 1);
+        ctx.lineTo(rx + sway, b.y - 7);
+        ctx.stroke();
+      }
+
+      // Stacked stone retaining wall / tank frame
+      ctx.fillStyle = "#12232c";
+      ctx.strokeStyle = isBlowout ? "#ef4444" : isWarning ? "#f59e0b" : "#6b7f7e";
+      ctx.lineWidth = isBlowout ? 4 : isWarning ? 3 : 2.5;
       ctx.beginPath();
       ctx.roundRect(b.x, b.y, b.w, b.h, 10);
       ctx.fill();
       ctx.stroke();
 
-      // Water fill inside terrace
+      // Water fill inside terrace paddy / tank
       const fillH = Math.max(0, (b.h - 6) * (p / 100));
       ctx.save();
       ctx.beginPath();
@@ -369,12 +528,36 @@
 
       const waterGrad = ctx.createLinearGradient(0, b.y + b.h - fillH, 0, b.y + b.h);
       waterGrad.addColorStop(0, color);
-      waterGrad.addColorStop(1, "rgba(14, 116, 144, 0.92)");
+      waterGrad.addColorStop(1, "rgba(12, 92, 118, 0.94)");
       ctx.fillStyle = waterGrad;
       ctx.fillRect(b.x + 3, b.y + b.h - 3 - fillH, b.w - 6, fillH);
+
+      // Subtle animated water surface ripple line
+      if (fillH > 4) {
+        const surfY = b.y + b.h - 3 - fillH;
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(b.x + 4, surfY);
+        ctx.lineTo(b.x + b.w - 28, surfY);
+        ctx.stroke();
+      }
+
+      // Rain splash rings inside the flooded paddy
+      for (const sp of splashes) {
+        if (sp.basinIdx % basins.length !== bIdx) continue;
+        const sx = b.x + sp.rx * (b.w - 28);
+        const sy = b.y + sp.ry * b.h;
+        if (sy < b.y + b.h - 3 - fillH) continue;
+        ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - sp.t) * 0.45})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 3 + sp.t * 10, 1.5 + sp.t * 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
 
-      // Basin label & percentage
+      // Basin label & pressure percentage
       ctx.fillStyle = "#f8fafc";
       ctx.font = "700 13px system-ui, sans-serif";
       ctx.textAlign = "left";
@@ -385,15 +568,15 @@
       ctx.font = "800 16px system-ui, sans-serif";
       ctx.fillText(`${Math.round(p)}%`, b.x + 12, b.y + 48);
 
-      // Vertical Manometer Gauge Tube on the right side of each terrace
+      // Vertical brass & glass Manometer Gauge Tube
       const gx = b.x + b.w - 22;
       const gy = b.y + 10;
       const gw = 12;
       const gh = b.h - 20;
 
       ctx.fillStyle = "#061019";
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#b79b6a";
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(gx, gy, gw, gh, 6);
       ctx.fill();
@@ -405,15 +588,15 @@
       ctx.roundRect(gx + 2, gy + gh - 1 - mFill, gw - 4, mFill, 4);
       ctx.fill();
 
-      // Critical red line tick at 85%
+      // Critical blowout threshold tick at 85%
       const tickY = gy + gh * 0.15;
       ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(gx - 3, tickY);
       ctx.lineTo(gx + gw + 3, tickY);
       ctx.stroke();
-    }
+    });
   }
 
   function render() {
