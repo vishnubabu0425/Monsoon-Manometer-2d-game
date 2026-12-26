@@ -773,6 +773,18 @@
       ctx.moveTo(rArmX - 2, tickY);
       ctx.lineTo(rArmX + armW + 2, tickY);
       ctx.stroke();
+
+      // Overflowing water spill droplets when pressure is critically high (>= 85%)
+      if (p >= 85 && state === "playing") {
+        ctx.fillStyle = "rgba(125, 211, 252, 0.85)";
+        for (let i = 0; i < 4; i++) {
+          const dropY = ((flowPhase * 1.4 + i * 18) % 28);
+          ctx.beginPath();
+          ctx.arc(b.x - 4, b.y + 8 + dropY, 2.2, 0, Math.PI * 2);
+          ctx.arc(b.x + b.w + 4, b.y + 12 + dropY, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     });
   }
 
@@ -805,6 +817,27 @@
     ctx.restore();
   }
 
+  function drawRunoffBadge() {
+    if (state !== "playing") return;
+    const wave = 0.88 + 0.24 * Math.sin(flowPhase * 0.04);
+    const label = wave > 1.04 ? "HEAVY RUNOFF" : wave > 0.94 ? "STEADY RAIN" : "LIGHT MONSOON";
+    const color = wave > 1.04 ? "#38bdf8" : wave > 0.94 ? "#7dd3fc" : "#94a3b8";
+
+    ctx.fillStyle = "rgba(10, 22, 34, 0.72)";
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.3)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 134, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = "800 10.5px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`🌧 ${label}`, 81, 26);
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -816,6 +849,7 @@
     drawDrain();
     drawPipesAndGates();
     drawBasins();
+    drawRunoffBadge();
     drawPressureAlert();
 
     // Water spray burst particles on blowout
