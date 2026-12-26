@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MONSOON MANOMETER</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>MONSOON MANOMETER</h1>
+        <div class="badges">
+          <span class="badge">Logic</span>
+          <span class="badge badge-easy">Easy</span>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div class="hud-item">
+          <span class="hud-label">Level</span>
+          <span class="hud-value" id="hudLevel">1 / 3</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Storm Timer</span>
+          <span class="hud-value" id="hudTimer">0:35</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Peak Pressure</span>
+          <span class="hud-value" id="hudPeak">0%</span>
+        </div>
+        <button class="btn btn-secondary" id="btnReset" title="Reset Level (R)">Reset</button>
+        <button class="btn btn-secondary" id="btnPause" title="Pause / Resume (Space)">Pause</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="960" height="580" aria-label="Monsoon Manometer Terrace Board"></canvas>
+
+      <!-- Start / Phase 1 Concept Overlay -->
+      <div class="overlay" id="startOverlay">
+        <div class="card">
+          <div class="card-badges">
+            <span class="badge">Logic Genre</span>
+            <span class="badge badge-easy">Easy Difficulty</span>
+          </div>
+          <h2>MONSOON MANOMETER</h2>
+          <p class="subtitle">
+            Balance rainwater across stepped hillside terraces using <strong>sluice gates</strong>
+            and live <strong>manometer pressure gauges</strong>.
+          </p>
+          <div class="legend">
+            <div class="legend-item"><span class="dot dot-blue"></span>Low (Safe)</div>
+            <div class="legend-item"><span class="dot dot-green"></span>Steady (Ideal)</div>
+            <div class="legend-item"><span class="dot dot-amber"></span>Warning</div>
+            <div class="legend-item"><span class="dot dot-red"></span>Blowout (100%)</div>
+          </div>
+          <p class="goal">
+            <strong>Objective:</strong> Prevent pressure blowouts until the monsoon storm ends.<br />
+            Click any sluice gate to cycle: <code>CLOSED</code> → <code>HALF</code> → <code>OPEN</code>.
+          </p>
+          <button class="btn btn-primary" id="btnStart">Start Level 1</button>
+        </div>
+      </div>
+
+      <!-- Win / Loss Overlay -->
+      <div class="overlay hidden" id="endOverlay">
+        <div class="card">
+          <h2 id="endTitle">Storm Survived!</h2>
+          <p class="subtitle" id="endMessage"></p>
+          <div class="end-actions">
+            <button class="btn btn-secondary" id="btnRetry">Replay Level</button>
+            <button class="btn btn-primary" id="btnNext">Next Level</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-note">
+        <strong id="levelName">Level 1: First Sluice</strong> — <span id="levelHint">Click the glowing sluice gates to route rain safely to the drain.</span>
+      </div>
+      <div class="footer-keys">
+        Controls: Click / Tap gates · <code>Space</code> Pause · <code>R</code> Reset
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
