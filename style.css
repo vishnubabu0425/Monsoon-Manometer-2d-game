@@ -262,12 +262,60 @@ code {
   border-radius: 10px;
   padding: 10px 16px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.gate-controls-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.controls-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+}
+
+.gate-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gate-chip {
+  background: #0e1e2b;
+  border: 1px solid #355873;
+  color: #e2eff8;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.08s ease, border-color 0.15s ease;
+}
+
+.gate-chip:hover {
+  border-color: #e0f2fe;
+}
+
+.gate-chip:active {
+  transform: scale(0.96);
+}
+
+.gate-chip .state-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .footer strong {

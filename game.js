@@ -7,6 +7,7 @@
   const hudPeak = document.getElementById("hudPeak");
   const levelNameEl = document.getElementById("levelName");
   const levelHintEl = document.getElementById("levelHint");
+  const gateControlsEl = document.getElementById("gateControls");
 
   const startOverlay = document.getElementById("startOverlay");
   const endOverlay = document.getElementById("endOverlay");
@@ -122,6 +123,24 @@
     });
   }
 
+  function renderGateControls() {
+    if (!gateControlsEl) return;
+    gateControlsEl.innerHTML = "";
+    gates.forEach((g, idx) => {
+      const st = GATE_STATES[g.state];
+      const chip = document.createElement("button");
+      chip.className = "gate-chip";
+      chip.title = `Toggle gate ${g.from} → ${g.to}`;
+      chip.innerHTML = `<span class="state-dot" style="background:${st.color}"></span>${g.from}→${g.to === "DRAIN" ? "DRAIN" : g.to}: <span style="color:${st.color}">${st.label}</span>`;
+      chip.addEventListener("click", () => {
+        if (state !== "playing") return;
+        gates[idx].state = (gates[idx].state + 1) % GATE_STATES.length;
+        renderGateControls();
+      });
+      gateControlsEl.appendChild(chip);
+    });
+  }
+
   function loadLevel(idx) {
     currentLevelIdx = idx;
     const def = LEVELS[idx];
@@ -133,6 +152,7 @@
     hudLevel.textContent = `${idx + 1} / ${LEVELS.length}`;
     levelNameEl.textContent = def.name;
     levelHintEl.textContent = def.hint;
+    renderGateControls();
     updateHud();
   }
 
@@ -568,33 +588,59 @@
       ctx.font = "800 16px system-ui, sans-serif";
       ctx.fillText(`${Math.round(p)}%`, b.x + 12, b.y + 48);
 
-      // Vertical brass & glass Manometer Gauge Tube
-      const gx = b.x + b.w - 22;
-      const gy = b.y + 10;
-      const gw = 12;
-      const gh = b.h - 20;
+      // Classic brass & glass U-tube Manometer mounted on each linked tank
+      const ux = b.x + b.w - 30;
+      const uy = b.y + 8;
+      const uw = 20;
+      const uh = b.h - 18;
+      const armW = 6;
+      const rArmX = ux + uw - armW;
+      const botY = uy + uh;
 
-      ctx.fillStyle = "#061019";
+      // U-tube glass backing (left arm, right arm, bottom bend)
       ctx.strokeStyle = "#b79b6a";
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 8.5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.roundRect(gx, gy, gw, gh, 6);
-      ctx.fill();
+      ctx.moveTo(ux + armW / 2, uy + 2);
+      ctx.lineTo(ux + armW / 2, botY - 4);
+      ctx.quadraticCurveTo(ux + uw / 2, botY + 4, rArmX + armW / 2, botY - 4);
+      ctx.lineTo(rArmX + armW / 2, uy + 2);
       ctx.stroke();
 
-      const mFill = (gh - 2) * (p / 100);
-      ctx.fillStyle = color;
+      // Inner dark glass channel
+      ctx.strokeStyle = "#061019";
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.roundRect(gx + 2, gy + gh - 1 - mFill, gw - 4, mFill, 4);
-      ctx.fill();
+      ctx.moveTo(ux + armW / 2, uy + 2);
+      ctx.lineTo(ux + armW / 2, botY - 4);
+      ctx.quadraticCurveTo(ux + uw / 2, botY + 4, rArmX + armW / 2, botY - 4);
+      ctx.lineTo(rArmX + armW / 2, uy + 2);
+      ctx.stroke();
 
-      // Critical blowout threshold tick at 85%
-      const tickY = gy + gh * 0.15;
+      // Differential manometer fluid (left arm drops slightly, right arm rises with pressure)
+      const rightLevel = 0.25 + (p / 100) * 0.72;
+      const leftLevel = Math.max(0.18, 0.78 - (p / 100) * 0.45);
+      const lTop = botY - 4 - (uh - 8) * leftLevel;
+      const rTop = botY - 4 - (uh - 8) * rightLevel;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(ux + armW / 2, lTop);
+      ctx.lineTo(ux + armW / 2, botY - 4);
+      ctx.quadraticCurveTo(ux + uw / 2, botY + 4, rArmX + armW / 2, botY - 4);
+      ctx.lineTo(rArmX + armW / 2, rTop);
+      ctx.stroke();
+
+      // Critical blowout threshold tick on right arm at 85%
+      const tickY = botY - 4 - (uh - 8) * 0.85;
       ctx.strokeStyle = "#ef4444";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(gx - 3, tickY);
-      ctx.lineTo(gx + gw + 3, tickY);
+      ctx.moveTo(rArmX - 2, tickY);
+      ctx.lineTo(rArmX + armW + 2, tickY);
       ctx.stroke();
     });
   }
@@ -656,6 +702,7 @@
     const idx = findGateAt(pos.x, pos.y);
     if (idx >= 0) {
       gates[idx].state = (gates[idx].state + 1) % GATE_STATES.length;
+      renderGateControls();
     }
   });
 
