@@ -44,20 +44,21 @@
     },
     {
       name: "Level 2: Twin Spillways",
-      hint: "Keep both middle terraces steady before feeding the lower reservoir.",
-      duration: 42,
+      hint: "Balance both split lanes (West & East) with the cross-link gate before draining through the Valley.",
+      duration: 45,
       basins: [
-        { id: "A", label: "Ridge", x: 390, y: 80,  w: 180, h: 68, pressure: 48, inflow: 19, cap: 100 },
-        { id: "B", label: "West",  x: 150, y: 235, w: 170, h: 68, pressure: 30, inflow: 0,  cap: 100 },
-        { id: "C", label: "East",  x: 640, y: 235, w: 170, h: 68, pressure: 30, inflow: 0,  cap: 100 },
-        { id: "D", label: "Valley",x: 390, y: 385, w: 180, h: 68, pressure: 18, inflow: 0,  cap: 100 }
+        { id: "A", label: "Ridge",  x: 390, y: 74,  w: 180, h: 66, pressure: 50, inflow: 20, cap: 100 },
+        { id: "B", label: "West",   x: 130, y: 225, w: 170, h: 66, pressure: 36, inflow: 0,  cap: 100 },
+        { id: "C", label: "East",   x: 660, y: 225, w: 170, h: 66, pressure: 22, inflow: 0,  cap: 100 },
+        { id: "D", label: "Valley", x: 390, y: 380, w: 180, h: 66, pressure: 18, inflow: 0,  cap: 100 }
       ],
       gates: [
         { from: "A", to: "B", state: 1, maxFlow: 15 },
         { from: "A", to: "C", state: 0, maxFlow: 15 },
+        { from: "B", to: "C", state: 0, maxFlow: 10 },
         { from: "B", to: "D", state: 0, maxFlow: 14 },
         { from: "C", to: "D", state: 1, maxFlow: 14 },
-        { from: "D", to: "DRAIN", state: 0, maxFlow: 24 }
+        { from: "D", to: "DRAIN", state: 0, maxFlow: 25 }
       ]
     },
     {
