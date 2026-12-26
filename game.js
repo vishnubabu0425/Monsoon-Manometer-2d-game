@@ -100,6 +100,8 @@
   let lightningAlpha = 0;
   let nextLightning = 6 + Math.random() * 8;
   let mistOffset = 0;
+  let shakeTime = 0;
+  let blowoutParticles = [];
 
   // Two-layer monsoon rain streaks (background fine + foreground heavier)
   for (let i = 0; i < 120; i++) {
@@ -162,6 +164,8 @@
     gates = def.gates.map((g) => ({ ...g }));
     timeLeft = def.duration;
     blowOutBasin = null;
+    shakeTime = 0;
+    blowoutParticles = [];
 
     hudLevel.textContent = `${idx + 1} / ${LEVELS.length}`;
     levelNameEl.textContent = def.name;
@@ -230,6 +234,18 @@
     if (lightningAlpha > 0) {
       lightningAlpha = Math.max(0, lightningAlpha - dt * 0.9);
     }
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+    if (blowoutParticles.length > 0) {
+      for (const pt of blowoutParticles) {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.life = Math.max(0, pt.life - dt * 1.1);
+      }
+      blowoutParticles = blowoutParticles.filter((pt) => pt.life > 0);
+    }
 
     // Animate rain
     for (const d of rainDrops) {
@@ -288,6 +304,20 @@
       if (b.pressure >= b.cap) {
         b.pressure = b.cap;
         blowOutBasin = b;
+        shakeTime = 0.45;
+        blowoutParticles = [];
+        for (let i = 0; i < 36; i++) {
+          const ang = -Math.PI + Math.random() * Math.PI * 2;
+          const spd = 90 + Math.random() * 210;
+          blowoutParticles.push({
+            x: b.x + b.w / 2,
+            y: b.y + b.h / 2,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 60,
+            r: 2.5 + Math.random() * 4,
+            life: 1
+          });
+        }
         state = "lose";
         showEndScreen(
           false,
@@ -776,11 +806,27 @@
   }
 
   function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const mag = shakeTime * 16;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
     drawBackground();
     drawDrain();
     drawPipesAndGates();
     drawBasins();
     drawPressureAlert();
+
+    // Water spray burst particles on blowout
+    for (const pt of blowoutParticles) {
+      ctx.fillStyle = `rgba(125, 211, 252, ${pt.life})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
 
     if (state === "paused") {
       ctx.fillStyle = "rgba(6, 14, 22, 0.55)";
