@@ -855,6 +855,33 @@
     ctx.fillText(`🌧 ${label}`, 81, 26);
   }
 
+  function drawTutorialBanner() {
+    if (state !== "playing" || !LEVELS[currentLevelIdx].untimed) return;
+    const allBalanced = basins.every((b) => b.pressure >= 35 && b.pressure <= 65);
+    let msg = "";
+    if (allBalanced) {
+      msg = "Step 3/3: Great! Keep both U-tubes BALANCED in the green zone for 3s.";
+    } else if (gates[0] && gates[0].state === 0) {
+      msg = "Step 1/3: Click Gate [1] (or press 1) to open flow from Upper to Lower.";
+    } else {
+      msg = "Step 2/3: Watch both U-tube columns equalize near the dashed EQ line (35%–65%).";
+    }
+
+    ctx.fillStyle = "rgba(10, 26, 38, 0.86)";
+    ctx.strokeStyle = allBalanced ? "#34d399" : "#38bdf8";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(canvas.width / 2 - 265, 50, 530, 28, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = allBalanced ? "#a7f3d0" : "#e0f2fe";
+    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(msg, canvas.width / 2, 64);
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -867,6 +894,7 @@
     drawPipesAndGates();
     drawBasins();
     drawRunoffBadge();
+    drawTutorialBanner();
     drawPressureAlert();
 
     // Water spray burst particles on blowout
