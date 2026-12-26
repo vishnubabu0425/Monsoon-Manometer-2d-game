@@ -29,19 +29,17 @@
   // Hand-crafted Easy levels introducing the terrace-sluice manometer mechanic
   const LEVELS = [
     {
-      name: "Level 1: First Sluice",
-      hint: "Click the sluice gates to balance rain between the middle basins and drain safely.",
-      duration: 35,
+      name: "Level 1: First Sluice (Guided)",
+      hint: "Untimed starter puzzle: open gate [1] to balance both U-tube manometers in the green zone (35%–65%) for 3s.",
+      duration: 0,
+      untimed: true,
       basins: [
-        { id: "A", label: "Upper", x: 390, y: 110, w: 180, h: 74, pressure: 42, inflow: 15.5, cap: 100 },
-        { id: "B", label: "West",  x: 170, y: 290, w: 180, h: 74, pressure: 22, inflow: 0,    cap: 100 },
-        { id: "C", label: "East",  x: 610, y: 290, w: 180, h: 74, pressure: 22, inflow: 0,    cap: 100 }
+        { id: "A", label: "Upper", x: 390, y: 120, w: 190, h: 76, pressure: 68, inflow: 5.5, cap: 100 },
+        { id: "B", label: "Lower", x: 390, y: 310, w: 190, h: 76, pressure: 22, inflow: 0,   cap: 100 }
       ],
       gates: [
-        { from: "A", to: "B", state: 0, maxFlow: 14 },
-        { from: "A", to: "C", state: 0, maxFlow: 14 },
-        { from: "B", to: "DRAIN", state: 1, maxFlow: 12 },
-        { from: "C", to: "DRAIN", state: 0, maxFlow: 12 }
+        { from: "A", to: "B", state: 0, maxFlow: 12 },
+        { from: "B", to: "DRAIN", state: 0, maxFlow: 10 }
       ]
     },
     {
@@ -90,6 +88,7 @@
   let basins = [];
   let gates = [];
   let timeLeft = 35;
+  let balancedHold = 0;
   let state = "start"; // start | playing | paused | win | lose
   let blowOutBasin = null;
   let lastTime = 0;
@@ -163,6 +162,7 @@
     basins = def.basins.map((b) => ({ ...b }));
     gates = def.gates.map((g) => ({ ...g }));
     timeLeft = def.duration;
+    balancedHold = 0;
     blowOutBasin = null;
     shakeTime = 0;
     blowoutParticles = [];
@@ -208,7 +208,10 @@
   }
 
   function updateHud() {
-    hudTimer.textContent = formatTime(timeLeft);
+    const def = LEVELS[currentLevelIdx];
+    hudTimer.textContent = def && def.untimed
+      ? `Hold ${balancedHold.toFixed(1)}/3s`
+      : formatTime(timeLeft);
     const avg = basins.length
       ? basins.reduce((sum, b) => sum + b.pressure, 0) / basins.length
       : 0;
@@ -269,7 +272,10 @@
 
     if (state !== "playing") return;
 
-    timeLeft -= dt;
+    const levelDef = LEVELS[currentLevelIdx];
+    if (!levelDef.untimed) {
+      timeLeft -= dt;
+    }
 
     // 1. Add monsoon inflow (primary surge + gentle drizzle on lower terraces)
     const wave = 0.88 + 0.24 * Math.sin(flowPhase * 0.04);
@@ -328,8 +334,19 @@
       }
     }
 
-    // 4. Win check
-    if (timeLeft <= 0) {
+    // 4. Win check (untimed guided balance hold vs timed storm survival)
+    if (levelDef.untimed) {
+      const allBalanced = basins.every((b) => b.pressure >= 35 && b.pressure <= 65);
+      balancedHold = allBalanced ? Math.min(3, balancedHold + dt) : Math.max(0, balancedHold - dt * 0.5);
+      if (balancedHold >= 3) {
+        state = "win";
+        showEndScreen(
+          true,
+          "Guided Balance Complete!",
+          "Both U-tube manometers stayed equalized in the green zone. Ready for the timed Twin Spillways?"
+        );
+      }
+    } else if (timeLeft <= 0) {
       timeLeft = 0;
       state = "win";
       const isLast = currentLevelIdx === LEVELS.length - 1;
