@@ -4,6 +4,7 @@
 
   const hudLevel = document.getElementById("hudLevel");
   const hudTimer = document.getElementById("hudTimer");
+  const hudAvg = document.getElementById("hudAvg");
   const hudPeak = document.getElementById("hudPeak");
   const levelNameEl = document.getElementById("levelName");
   const levelHintEl = document.getElementById("levelHint");
@@ -204,7 +205,14 @@
 
   function updateHud() {
     hudTimer.textContent = formatTime(timeLeft);
+    const avg = basins.length
+      ? basins.reduce((sum, b) => sum + b.pressure, 0) / basins.length
+      : 0;
     const peak = basins.reduce((max, b) => Math.max(max, b.pressure), 0);
+    if (hudAvg) {
+      hudAvg.textContent = `${Math.round(avg)}%`;
+      hudAvg.style.color = pressureColor(avg);
+    }
     hudPeak.textContent = `${Math.round(peak)}%`;
     hudPeak.style.color = pressureColor(peak);
   }
@@ -247,16 +255,15 @@
 
     timeLeft -= dt;
 
-    // 1. Add monsoon inflow (gentle variation so the storm feels alive)
+    // 1. Add monsoon inflow (primary surge + gentle drizzle on lower terraces)
     const wave = 0.88 + 0.24 * Math.sin(flowPhase * 0.04);
+    const delta = Object.fromEntries(basins.map((b) => [b.id, 0]));
     for (const b of basins) {
-      if (b.inflow > 0) {
-        b.pressure += b.inflow * wave * dt;
-      }
+      const rain = b.inflow > 0 ? b.inflow * wave : 1.2;
+      delta[b.id] += rain * dt;
     }
 
     // 2. Calculate sluice transfers
-    const delta = Object.fromEntries(basins.map((b) => [b.id, 0]));
     for (const g of gates) {
       const factor = GATE_STATES[g.state].factor;
       if (factor <= 0) continue;
@@ -274,8 +281,9 @@
       }
     }
 
-    // 3. Apply pressure changes & check for blowouts
+    // 3. Apply pressure changes, record live net rate, & check for blowouts
     for (const b of basins) {
+      b.rate = dt > 0 ? delta[b.id] / dt : 0;
       b.pressure = Math.max(0, b.pressure + delta[b.id]);
       if (b.pressure >= b.cap) {
         b.pressure = b.cap;
@@ -575,14 +583,17 @@
       ctx.fillStyle = waterGrad;
       ctx.fillRect(b.x + 3, b.y + b.h - 3 - fillH, b.w - 6, fillH);
 
-      // Subtle animated water surface ripple line
+      // Animated wavy water surface ripple
       if (fillH > 4) {
         const surfY = b.y + b.h - 3 - fillH;
-        ctx.strokeStyle = "rgba(224, 242, 254, 0.45)";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(b.x + 4, surfY);
-        ctx.lineTo(b.x + b.w - 28, surfY);
+        for (let wx = b.x + 4; wx <= b.x + b.w - 42; wx += 8) {
+          const wy = surfY + Math.sin(flowPhase * 0.12 + wx * 0.09) * 1.5;
+          if (wx === b.x + 4) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        }
         ctx.stroke();
       }
 
@@ -614,7 +625,14 @@
       const statusText = p < 35 ? "LOW" : p <= 65 ? "BALANCED" : p < 85 ? "HIGH" : "CRITICAL";
       ctx.fillStyle = color;
       ctx.font = "800 10px system-ui, sans-serif";
-      ctx.fillText(statusText, b.x + 60, b.y + 47);
+      ctx.fillText(statusText, b.x + 58, b.y + 44);
+
+      // Live water level rise / fall rate indicator
+      const rate = b.rate || 0;
+      const rateArrow = rate > 0.2 ? "▲" : rate < -0.2 ? "▼" : "•";
+      ctx.fillStyle = rate > 0.2 ? "#fbbf24" : rate < -0.2 ? "#7dd3fc" : "#94a3b8";
+      ctx.font = "700 9.5px system-ui, sans-serif";
+      ctx.fillText(`${rateArrow} ${rate >= 0 ? "+" : ""}${rate.toFixed(1)}%/s`, b.x + 58, b.y + 56);
 
       // Classic brass & glass U-tube Manometer mounted on each linked tank
       const ux = b.x + b.w - 38;
